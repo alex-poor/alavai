@@ -43,6 +43,7 @@
       "ExitNode": false,
       "ExitNodeOption": true,
       "Active": true,
+      "Protocol": "wg-v1-ts-pqh-v1",
       "PrimaryRoutes": ["192.168.1.0/24"]
     },
     "nodekey:peer2": {
