@@ -44,10 +44,16 @@ const SOCKET_PATHS: &[&str] = &[
 // stays lenient (serde ignores unknown fields; `#[serde(default)]` everywhere)
 // so *additive* upstream changes are non-events; this constant only gates a soft
 // runtime hint on a major-version mismatch, never a hard failure.
-pub const TESTED_TAILSCALE_VERSION: &str = "1.104";
+pub const TESTED_TAILSCALE_VERSION: &str = "1.106";
 
 /// The major version component of [`TESTED_TAILSCALE_VERSION`] (e.g. `1`).
 const TESTED_MAJOR: &str = "1";
+
+/// `ipnstate.ProtocolWireGuardV1TSPQHybridV1` — the value `PeerStatus.Protocol`
+/// carries (tailscale 1.106+) when the active WireGuard session uses the hybrid
+/// post-quantum handshake (Noise IKhfs+psk2 with ML-KEM-768). Empty or the plain
+/// `"wg-v1"` otherwise. Source: tailscale.com/ipn/ipnstate.
+pub const PROTOCOL_PQ_HYBRID: &str = "wg-v1-ts-pqh-v1";
 
 /// A blocking handle to the local `tailscaled` daemon.
 #[derive(Clone)]
@@ -395,6 +401,20 @@ pub struct Peer {
         deserialize_with = "null_as_empty_vec"
     )]
     pub primary_routes: Vec<String>,
+    /// WireGuard session protocol for the active connection, if any
+    /// (`ipnstate.PeerStatus.Protocol`). Empty when there is no session;
+    /// [`PROTOCOL_PQ_HYBRID`] when the tunnel uses the ML-KEM-768 hybrid
+    /// post-quantum handshake (tailscale 1.106+).
+    #[serde(rename = "Protocol", default)]
+    pub protocol: String,
+}
+
+impl Peer {
+    /// True when the active WireGuard session to this peer uses the hybrid
+    /// post-quantum handshake ([`PROTOCOL_PQ_HYBRID`]).
+    pub fn is_post_quantum(&self) -> bool {
+        self.protocol == PROTOCOL_PQ_HYBRID
+    }
 }
 
 /// The current node preferences (the toggles behind exit nodes and routes).
@@ -1063,11 +1083,17 @@ mod tests {
         assert!(fileserver.online);
         assert!(fileserver.exit_node_option);
         assert_eq!(fileserver.primary_routes, vec!["192.168.1.0/24"]);
+        // Protocol reports the post-quantum hybrid handshake (ts 1.106+).
+        assert_eq!(fileserver.protocol, PROTOCOL_PQ_HYBRID);
+        assert!(fileserver.is_post_quantum());
 
         let phone = s.peers.values().find(|p| p.hostname == "phone").unwrap();
         assert!(!phone.online);
         // PrimaryRoutes: null must decode to an empty Vec, not error.
         assert!(phone.primary_routes.is_empty());
+        // No Protocol key present -> empty string, not post-quantum.
+        assert!(phone.protocol.is_empty());
+        assert!(!phone.is_post_quantum());
     }
 
     #[test]

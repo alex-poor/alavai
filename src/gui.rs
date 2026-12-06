@@ -76,6 +76,8 @@ struct PeerView {
     relay: String,
     last_seen: String,
     routes: Vec<String>,
+    /// The active session uses the post-quantum hybrid handshake (ts 1.106+).
+    post_quantum: bool,
 }
 
 impl PeerView {
@@ -227,6 +229,7 @@ fn fetch_gui(client: &Client) -> GuiSnapshot {
                     relay: p.relay.clone(),
                     last_seen: p.last_seen.clone(),
                     routes: p.primary_routes.clone(),
+                    post_quantum: p.is_post_quantum(),
                 })
                 .collect()
         })
@@ -1366,6 +1369,9 @@ fn peer_detail(peer: &PeerView, p: Palette) -> Element<'static, Message> {
     if peer.exit_node {
         title = title.push(badge("EXIT NODE", p.exit, p.exit_bg));
     }
+    if peer.post_quantum {
+        title = title.push(badge("POST-QUANTUM", p.accent, p.accent_bg));
+    }
 
     let sub = text(format!(
         "{}{}",
@@ -1431,6 +1437,11 @@ fn peer_detail(peer: &PeerView, p: Palette) -> Element<'static, Message> {
         "Direct".to_string()
     } else {
         format!("Relay · DERP {}", peer.relay)
+    };
+    let conn = if peer.post_quantum {
+        format!("{conn} · post-quantum")
+    } else {
+        conn
     };
     info = info.push(meta_row("Connection", conn, p));
     let seen = if peer.online {
