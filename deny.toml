@@ -6,7 +6,19 @@
 # RUSTSEC security advisories are denied by default. Yanked crates too. Add
 # specific advisory IDs here only with a written justification.
 yanked = "deny"
-ignore = []
+ignore = [
+    # All of the below are `unmaintained` notices (not vulnerabilities) on deep
+    # transitive dependencies we neither pull directly nor can upgrade: they are
+    # pinned by iced's text/SVG rendering stack and by zbus (used by us and by
+    # the ksni tray). There is no upstream release that drops them yet. Revisit
+    # on each `iced` / `zbus` bump; drop an entry as soon as its crate is gone.
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser unmaintained; via iced (cosmic-text/fontdb, resvg)" },
+    { id = "RUSTSEC-2026-0206", reason = "rustybuzz unmaintained; via iced (resvg/usvg)" },
+    { id = "RUSTSEC-2026-0441", reason = "pin-utils unmaintained; transitive (futures-util)" },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant unmaintained; via zbus (ksni tray + us)" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names unmaintained; via zbus (ksni tray + us)" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive unmaintained; via zbus (ksni tray + us)" },
+]
 
 [licenses]
 # Permissive-only allow-list, plus GPL-3.0-or-later for alavai itself. Every
